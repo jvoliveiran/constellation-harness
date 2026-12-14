@@ -70,7 +70,7 @@ say "4. contract drift checked"
 # 5. Orchestrator ↔ config template coherence: every config key the orchestrator
 #    documents exists in the template.
 TPL="$ROOT/plugins/constellation/templates/config.json"
-for key in commands branching schemaPath stack review merge ci crossModelValidation github artifactModel; do
+for key in commands branching schemaPath stack review merge ci crossModelValidation github artifactModel invisible; do
   jq -e --arg k "$key" 'has($k)' "$TPL" >/dev/null 2>&1 || fail "config template missing key: $key"
 done
 say "5. config template coherence checked"
@@ -156,6 +156,37 @@ case "$SARC" in
   *) fail "sync-artifacts: fixture setup failed (rc=$SARC)" ;;
 esac
 rm -rf "$SATMP"
+
+# 8b. Invisible mode — when .git/info/exclude lists .constellation/, the committer
+#     must exit 0 and create no commit, also with unrelated changes staged.
+SITMP="$(mktemp -d)"
+(
+  set -e
+  cd "$SITMP"
+  git init -q -b main .
+  git config user.email selftest@constellation && git config user.name selftest
+  echo code > app.ts && git add app.ts && git commit -qm 'chore: base'
+  echo '/.constellation/' >> "$(git rev-parse --git-path info/exclude)"
+  mkdir -p .constellation/plans
+  echo '{"invisible":true}' > .constellation/config.json
+  echo plan > .constellation/plans/001-x.md
+  N0="$(git rev-list --count HEAD)"
+  bash "$SA" >/dev/null 2>&1                                            || exit 1  # no-op, not an error
+  echo more > app.ts && git add app.ts
+  bash "$SA" >/dev/null 2>&1                                            || exit 1  # staged code does not matter
+  [ "$(git rev-list --count HEAD)" = "$N0" ]                            || exit 2  # no commit
+  [ -z "$(git ls-files -- .constellation)" ]                            || exit 3  # nothing tracked
+  [ -z "$(git status --porcelain -uall -- .constellation)" ]            || exit 4  # nothing visible
+) ; SIRC=$?
+case "$SIRC" in
+  0) : ;;
+  1) fail "sync-artifacts: invisible mode exited non-zero" ;;
+  2) fail "sync-artifacts: invisible mode created a commit" ;;
+  3) fail "sync-artifacts: invisible mode tracked a .constellation file" ;;
+  4) fail "sync-artifacts: excluded .constellation shows in git status" ;;
+  *) fail "sync-artifacts: invisible fixture setup failed (rc=$SIRC)" ;;
+esac
+rm -rf "$SITMP"
 say "8. sync-artifacts fixture checked"
 
 # 9. git guard artifact hygiene — push must be blocked while .constellation artifacts

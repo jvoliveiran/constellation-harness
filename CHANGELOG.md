@@ -7,6 +7,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- **`/constellation:init --invisible` keeps the harness out of git** (#046).
+  Init adds `/.constellation/` to `.git/info/exclude` and does not touch
+  `.gitignore`. It makes no scaffold commit, does not offer the CI
+  workflow, and writes the `statusLine` key to
+  `.claude/settings.local.json`. `config.json` gets `"invisible": true`,
+  and `--refresh` keeps the mode. `sync-artifacts.sh` exits with no commit
+  when git ignores `.constellation/`. Init refuses the mode when git
+  already tracks files under `.constellation/`.
 - **The board has a design system with dark and light themes** (#022). It
   has ten color tokens, the system font stack, cards, chips, and buttons.
   Dark is the default. The page follows the OS theme. A toggle in the top

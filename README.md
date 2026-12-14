@@ -134,6 +134,23 @@ Init also offers to wire `statusline.sh` into `.claude/settings.json` — a one-
 
 Commit `.constellation/` (state/metrics are gitignored) so teammates share the configuration. Re-run with `--refresh` to regenerate the project map.
 
+### Invisible mode
+
+```
+/constellation:init --invisible
+```
+
+Use this mode when the repository must not version any harness file. Init adds `/.constellation/` to `.git/info/exclude`, which is local to your clone and never committed. It does not touch `.gitignore`. In this mode init:
+
+- makes no scaffold commit, and `sync-artifacts.sh` exits with no commit
+- does not offer the CI workflow
+- writes the `statusLine` key to `.claude/settings.local.json`
+- sets `"invisible": true` in `config.json`, so `--refresh` keeps the mode
+
+Enable the plugins in `.claude/settings.local.json` too. Init refuses the mode when git already tracks files under `.constellation/`.
+
+Limits: teammates do not get the config, the tasks, the plans, or the ADRs. A fresh clone, a new worktree, or `git clean -fdx` does not have `.constellation/`. The branch names and the PR gate summary comment of a workflow still show on GitHub.
+
 ### 4. Update (when a new version is released)
 
 Custom marketplaces do **not** auto-update by default — updating is a two-step pull, once per machine:
@@ -244,7 +261,7 @@ In SDLC order — project setup → previewing work → controlling a running wo
 
 | Command | What it does & when to use it | Example |
 |---|---|---|
-| `/constellation:init` | Onboards the current repo: generates `.constellation/` (config, project map, review memory, scripts) and detects commands/stack/account. Run **once per repo** before anything else; re-run with `--refresh` after harness upgrades to update scaffolded files. | `/constellation:init` |
+| `/constellation:init` | Onboards the current repo: generates `.constellation/` (config, project map, review memory, scripts) and detects commands/stack/account. Run **once per repo** before anything else; re-run with `--refresh` after harness upgrades to update scaffolded files. Add `--invisible` to keep every harness file out of git through `.git/info/exclude`. | `/constellation:init` |
 | `/constellation:dry-run` | Traces the exact workflow a request would trigger — track, agents, models, skills, gates — **without executing or modifying anything**. Use before committing to a large piece of work, or to sanity-check how a request will be classified. | `/constellation:dry-run add rate limiting to the login endpoint` |
 | `/constellation:status` | Shows where the current workflow stands as the visual Progress HUD: banner + per-step table (track, step, gates passed, review loops). Use **mid-workflow** to orient yourself, or at session start to see what's in flight. | `/constellation:status` |
 | `/constellation:backlog` | Tree view of the whole work hierarchy — epics → features → tasks — with a legend header, status, type, and plan presence, derived from child front-matter links. Done tasks are hidden by default (`--all` shows them); ✅ on an epic/feature requires all children complete. Use to see the roadmap, what can go active, and where work concentrates. | `/constellation:backlog --epic E01` |
