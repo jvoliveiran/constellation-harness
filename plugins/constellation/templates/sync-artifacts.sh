@@ -16,6 +16,15 @@ ROOT="$(git rev-parse --show-toplevel 2>/dev/null)" \
 cd "$ROOT"
 [ -d .constellation ] || { echo "sync-artifacts: no .constellation/ directory" >&2; exit 1; }
 
+# Invisible mode (/constellation:init --invisible): .git/info/exclude lists
+# .constellation/, so git versions nothing under it. There is nothing to commit,
+# and `git add` on an ignored path would fail. check-ignore reports a tracked
+# directory as not ignored, so a normal project never takes this exit.
+if git check-ignore -q .constellation; then
+  echo "sync-artifacts: git ignores .constellation/ (invisible mode) — nothing to commit."
+  exit 0
+fi
+
 # Refuse to mix in unrelated work someone already staged.
 STAGED_OUTSIDE="$(git diff --cached --name-only | grep -v '^\.constellation/' || true)"
 if [ -n "$STAGED_OUTSIDE" ]; then

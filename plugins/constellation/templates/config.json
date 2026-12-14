@@ -1,5 +1,6 @@
 {
   "artifactModel": 1,
+  "invisible": false,
   "github": {
     "account": "<gh-username — detected from `gh api user --jq .login` during init>"
   },

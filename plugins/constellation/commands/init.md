@@ -1,6 +1,6 @@
 ---
 description: Initialize the Constellation Harness in the current project — generates .constellation/ (config, project map, plans, memory, state) by scanning the codebase.
-argument-hint: "[--refresh to regenerate the project map only]"
+argument-hint: "[--refresh to regenerate the project map only] [--invisible to keep the harness out of git]"
 disable-model-invocation: true
 ---
 
@@ -11,6 +11,34 @@ Initialize (or refresh) the Constellation Harness for the current project. Until
 ## Arguments
 
 `$ARGUMENTS` — if it contains `--refresh`, only regenerate `.constellation/project-map.md` and re-copy the canonical plugin files — `tracks.json`, `scripts/statusline.sh`, and `scripts/sync-artifacts.sh` always (never user-edited, so plugin updates propagate), `scripts/opencode-review.sh` when missing (keep config and all other files untouched). Also backfill any scaffold directories from step 3 that are missing (e.g. `epics/` in repos initialized before it existed) — directories only, never overwriting files. If `config.json` lacks `"artifactModel": 1`, the project still runs artifact model v0 — offer the migration in the orchestrator's `references/artifact-model.md` (a refresh never migrates silently). Also re-run the **Remote transport** check from step 2 (SSH remotes predating the HTTPS policy get the conversion offer on refresh, not just on first init).
+
+`$ARGUMENTS` — if it contains `--invisible`, run init in **invisible mode**: git versions nothing that the harness writes. Invisible mode is also in force when `.constellation/config.json` already has `"invisible": true` (for example on `--refresh`). The rules are in the next section, and they override the steps of the procedure.
+
+## Invisible mode (`--invisible`)
+
+The ignore entry goes into `.git/info/exclude`, never into `.gitignore`. `.gitignore` is a tracked file, so a line in it is a versioned trace.
+
+1. **Require git.** If the directory is not a git repository, stop. Invisible mode has no meaning there.
+2. **Refuse tracked artifacts.** Run `git ls-files -- .constellation`. If it prints a file, stop and tell the user that the project already versions the harness. Only a commit that removes the files (`git rm -r --cached .constellation`) can change that. Do not run that command unless the user asks for it.
+3. **Write the exclude entry before the scaffold.** Do this in step 1 of the procedure, before any file is created:
+   ```
+   EXCLUDE="$(git rev-parse --git-path info/exclude)"
+   mkdir -p "$(dirname "$EXCLUDE")"
+   grep -qxF '/.constellation/' "$EXCLUDE" 2>/dev/null || printf '%s\n' '/.constellation/' >> "$EXCLUDE"
+   ```
+   The entry covers the directory and every file in it.
+4. **Set the marker.** Write `"invisible": true` in `config.json` (step 3).
+5. **Skip the CI offer** (step 5). A workflow file under `.github/` is a versioned file.
+6. **Keep settings local** (step 5c). Write the `statusLine` key to `.claude/settings.local.json`, never to `.claude/settings.json`. Run `git check-ignore -q .claude/settings.local.json`. If git does not ignore that file, append `/.claude/settings.local.json` to the same exclude file.
+7. **Do not commit** (step 6). Do not run `sync-artifacts.sh`. It exits with no commit in this mode.
+8. **Verify.** `git status --porcelain` must print the same lines as before init. If a new line shows a harness file, add its path to the exclude file and tell the user.
+9. **Report.** Tell the user:
+   - The plugins must be enabled in `.claude/settings.local.json`, because `.claude/settings.json` is usually versioned.
+   - Teammates do not get the config, the tasks, the plans, or the ADRs.
+   - A fresh clone, a new worktree, or `git clean -fdx` does not have `.constellation/`.
+   - The branch names and the PR gate summary comment of a workflow still show on GitHub.
+
+On `--refresh` in invisible mode, run the check of item 3 again, and apply items 5 to 8.
 
 ## Procedure
 
@@ -123,4 +151,4 @@ and escalation modifiers, branch). Offer to wire it into the project's
 - Summarize the generated config (commands, account, main branch, stack skills).
 - If a stack was detected, recommend installing/enabling the matching stack plugin (`constellation-stack-node` for backend Node, `constellation-stack-frontend` for web UIs) if it isn't already.
 - Remind the user: the harness activates in this project on the next session start (or immediately for the rest of this session — treat the orchestrator routing policy as active from now on).
-- **Commit the scaffolding**: run `.constellation/scripts/sync-artifacts.sh`. It stages only `.constellation/` (the gitignored `state/` and `metrics/` stay out), commits `chore(constellation): sync harness artifacts` — allowed even on the main branch, the git guard's one sanctioned exception — and on main pushes only when that is provably artifact-only. Never leave the scaffold untracked; if the push is rejected (branch protection), tell the user the commit is local and offer a chore PR.
+- **Commit the scaffolding** (not in invisible mode — see that section): run `.constellation/scripts/sync-artifacts.sh`. It stages only `.constellation/` (the gitignored `state/` and `metrics/` stay out), commits `chore(constellation): sync harness artifacts` — allowed even on the main branch, the git guard's one sanctioned exception — and on main pushes only when that is provably artifact-only. Never leave the scaffold untracked; if the push is rejected (branch protection), tell the user the commit is local and offer a chore PR.

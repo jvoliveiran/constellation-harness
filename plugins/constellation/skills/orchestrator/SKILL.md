@@ -17,6 +17,7 @@ All project-specific values come from `.constellation/config.json`:
 | `branching.format` | Branch naming convention |
 | `schemaPath` | Path to a generated API schema artifact (e.g. `src/schema.gql`), or `null` if not applicable |
 | `github.account` | GitHub account to use for remote operations |
+| `invisible` | `true` when `/constellation:init --invisible` set the project up: `.git/info/exclude` lists `.constellation/` and git versions no harness file (see rule 13) |
 | `stack` | Stack skill names agents should load (e.g. from the `constellation-stack-node` plugin) |
 | `review.fixPolicy` | What review findings the Engineer must fix: `"blockers"` (default) or `"blockers+suggestions"`. Nits follow the piggyback rule (§Merging results). Absent → `"blockers"`. |
 | `merge.policy` | `"auto-unless-blockers"` (default): clean-review PRs merge autonomously, blocker-history PRs ask the user. `"always-ask"`: every merge is confirmed. See [Ship](#ship--merge-policy). Absent → `"auto-unless-blockers"`. |
@@ -699,7 +700,7 @@ Follow [Parallel Execution](#parallel-execution): capture context → select mod
 10. Every completed workflow ends with a PR via the DevOps Engineer.
 11. Incremental diffs on review fix passes — never the full diff again.
 12. Save workflow state at every milestone; log metrics at every event; print the Progress Banner after every save.
-13. **Artifact hygiene**: no track ends with uncommitted `.constellation` files (`state/` and `metrics/` are gitignored). Branch tracks sweep them into the final commit; branchless tracks (Spike, Discovery) and ad-hoc artifact writes end with `.constellation/scripts/sync-artifacts.sh`. The git guard mechanically blocks any `git push` while harness artifacts sit uncommitted.
+13. **Artifact hygiene**: no track ends with uncommitted `.constellation` files (`state/` and `metrics/` are gitignored). Branch tracks sweep them into the final commit; branchless tracks (Spike, Discovery) and ad-hoc artifact writes end with `.constellation/scripts/sync-artifacts.sh`. The git guard mechanically blocks any `git push` while harness artifacts sit uncommitted. **Invisible mode** (`config.invisible: true`) inverts this rule: no `.constellation` file is ever committed. `git add -A` skips the directory, `sync-artifacts.sh` exits with no commit (every instruction to run it stays valid), and the guard sees no uncommitted artifact. Never run `git add -f` on a `.constellation` path, never add `.constellation` to `.gitignore`, and write project settings to `.claude/settings.local.json` only.
 
 ---
 
